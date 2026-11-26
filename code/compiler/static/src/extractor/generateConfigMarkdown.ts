@@ -1,5 +1,3 @@
-import { requireTamaguiCore } from '../helpers/requireTamaguiCore'
-
 export interface GenerateConfigMarkdownOptions {
   styleValueSyntax?: 'string' | 'object' | 'both'
 }
@@ -512,11 +510,6 @@ export function generateConfigMarkdown(
     'tamagui',
     ...(config.components || []).map((c: any) => c.moduleName),
   ]
-  // requiring the barrel evaluates the web core graph, which needs the config
-  // installed or token resolution at module load warns about the global fallback
-  if (config.parsed) {
-    requireTamaguiCore('web').installTamaguiConfig(config)
-  }
   for (const modName of candidateModules) {
     if (!modName) continue
     try {
