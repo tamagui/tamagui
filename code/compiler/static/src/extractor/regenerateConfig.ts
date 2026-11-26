@@ -51,6 +51,8 @@ export function regenerateConfigSync(
 function getConfigOutputs(options: TamaguiOptions, config: BundledConfig) {
   const out = transformConfig(config, options.platform || 'web')
   const confFile = getConfigFile(options)
+  // markdown loads the web barrel, which needs the original parsed config
+  requireTamaguiCore('web').installTamaguiConfig(config.tamaguiConfig)
   return [
     [confFile, `${JSON.stringify(out, null, 2)}\n`],
     [join(dirname(confFile), 'prompt.md'), generateConfigMarkdown(out)],
