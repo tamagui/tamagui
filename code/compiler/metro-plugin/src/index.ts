@@ -74,10 +74,10 @@ export function getMetroCompilerFrontend(
  * })
  * ```
  */
-export function withTamagui(
-  metroConfig: MetroConfigInput,
+export function withTamagui<Config extends MetroConfigInput>(
+  metroConfig: Config,
   optionsIn?: MetroTamaguiOptions
-): MetroConfigInput {
+): Config {
   const {
     compilerCacheRoot,
     zeroIslandBuild,

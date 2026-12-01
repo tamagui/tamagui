@@ -48,7 +48,7 @@ export declare function getMetroCompilerFrontend(metroConfig: MetroConfigInput):
 * })
 * ```
 */
-export declare function withTamagui(metroConfig: MetroConfigInput, optionsIn?: MetroTamaguiOptions): MetroConfigInput;
+export declare function withTamagui<Config extends MetroConfigInput>(metroConfig: Config, optionsIn?: MetroTamaguiOptions): Config;
 export { METRO_COMPILER_CACHE_VERSION, MetroCompilerCache, MetroCompilerCacheError, defaultMetroCompilerCacheRoot } from "./compilerCache.js";
 export type { MetroCompilerDiagnostic } from "./diagnostics.js";
 export type { MetroCompilerGeneration, MetroCompilerScanOptions, MetroCompilerUpdate } from "./frontend.js";
