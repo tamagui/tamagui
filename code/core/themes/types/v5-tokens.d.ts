@@ -61,6 +61,15 @@ export declare const radius: {
     10: number;
     11: number;
     12: number;
+    xs: number;
+    sm: number;
+    md: number;
+    lg: number;
+    xl: number;
+    '2xl': number;
+    '3xl': number;
+    '4xl': number;
+    full: number;
 };
 export declare const tokens: {
     readonly radius: {
@@ -77,6 +86,15 @@ export declare const tokens: {
         10: number;
         11: number;
         12: number;
+        xs: number;
+        sm: number;
+        md: number;
+        lg: number;
+        xl: number;
+        '2xl': number;
+        '3xl': number;
+        '4xl': number;
+        full: number;
     };
     readonly zIndex: {
         0: number;
