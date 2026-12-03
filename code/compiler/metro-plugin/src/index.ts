@@ -74,10 +74,12 @@ export function getMetroCompilerFrontend(
  * })
  * ```
  */
-export function withTamagui(
-  metroConfig: MetroConfigInput,
+export function withTamagui<Config extends MetroConfigInput>(
+  config: Config,
   optionsIn?: MetroTamaguiOptions
-): MetroConfigInput {
+): Config {
+  // mutate through the loose shape, return the caller's own config type
+  const metroConfig: MetroConfigInput = config
   const {
     compilerCacheRoot,
     zeroIslandBuild,
@@ -187,7 +189,7 @@ export function withTamagui(
     frontends.set(metroConfig, frontend)
   }
 
-  return metroConfig
+  return config
 }
 
 export {
