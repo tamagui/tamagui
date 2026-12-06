@@ -1,6 +1,6 @@
 /**
  * Setup native portal support for Tamagui with One's native portals
- * (One.UI.Portal and One.UI.PortalHost), an alternative to setup-teleport.
+ * (Portal and PortalHost from one/ui), an alternative to setup-teleport.
  *
  * Import this module at the top of your app entry point:
  *
@@ -17,12 +17,12 @@ function setup(): void {
   if (g.__tamagui_native_portal_setup) return
   g.__tamagui_native_portal_setup = true
 
-  const { One } = require('one')
+  const { Portal, PortalHost } = require('one/ui')
   // one's portals keep their react tree without a provider and lay content out
   // against the host's own size, so the host fills its parent.
   g.__tamagui_teleport = {
-    Portal: One.UI.Portal,
-    PortalHost: One.UI.PortalHost,
+    Portal,
+    PortalHost,
     hostStyle: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   }
   getPortal().set({ enabled: true, type: 'teleport' })
