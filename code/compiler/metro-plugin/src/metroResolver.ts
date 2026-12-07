@@ -128,18 +128,16 @@ export function createMetroCompilerResolver(config: MetroResolverConfig): {
   const resolverPackage = requireFromProject('metro-resolver/package.json') as {
     version: string
   }
-  if (!/^0\.8[4-7]\./.test(resolverPackage.version)) {
+  if (!/^0\.8[4-8]\./.test(resolverPackage.version)) {
     throw new Error(
-      `@tamagui/metro-plugin requires the Metro 0.84 to 0.87 resolver contract, found ${resolverPackage.version}`
+      `@tamagui/metro-plugin requires the Metro 0.84 to 0.88 resolver contract, found ${resolverPackage.version}`
     )
   }
   const resolverModule = requireFromProject('metro-resolver')
   const metroResolve: MetroResolve = resolverModule.resolve
-  const createDefaultContextModule = requireFromProject(
-    'metro-resolver/private/createDefaultContext'
+  const { redirectModulePath } = requireFromProject(
+    'metro-resolver/private/PackageResolve'
   )
-  const createDefaultContext =
-    createDefaultContextModule.default ?? createDefaultContextModule
   const resolver = config.resolver ?? {}
   // expo's dev server adds tsconfig paths to the resolver after metro.config.js
   // runs, so the config this plugin receives never carries them. like expo, read
@@ -181,49 +179,55 @@ export function createMetroCompilerResolver(config: MetroResolverConfig): {
           locs: [],
         },
       }
-      const context = createDefaultContext(
-        {
-          allowHaste: false,
-          assetExts: new Set(resolver.assetExts ?? []),
-          customResolverOptions: {},
-          dev: true,
-          disableHierarchicalLookup: resolver.disableHierarchicalLookup ?? false,
-          doesFileExist: (path: string) => fileSystemLookup(path).type === 'f',
-          extraNodeModules: resolver.extraNodeModules ?? null,
-          fileSystemLookup,
-          getPackage,
-          getPackageForModule: findClosestPackage,
-          isESMImport: dependency.isESMImport,
-          mainFields: resolver.resolverMainFields ?? ['react-native', 'browser', 'main'],
-          nodeModulesPaths: resolver.nodeModulesPaths ?? [],
-          originModulePath: importer,
-          preferNativePlatform: true,
-          projectRoot: config.projectRoot,
-          // as metro's DependencyGraph does, so an existing asset is not a failure
-          resolveAsset: (dirPath: string, assetName: string, extension: string) => {
-            const basePath = join(dirPath, assetName)
-            const assets = [
-              basePath + extension,
-              ...(resolver.assetResolutions ?? []).map(
-                (resolution: string) => `${basePath}@${resolution}x${extension}`
-              ),
-            ]
-              .map((assetPath) => fileSystemLookup(assetPath).realPath)
-              .filter((assetPath): assetPath is string => !!assetPath)
-            return assets.length ? assets : null
-          },
-          resolveHasteModule: () => null,
-          resolveHastePackage: () => null,
-          resolveRequest: resolver.resolveRequest ?? null,
-          sourceExts: resolver.sourceExts ?? ['js', 'jsx', 'json', 'ts', 'tsx'],
-          unstable_conditionNames: resolver.unstable_conditionNames ?? [],
-          unstable_conditionsByPlatform: resolver.unstable_conditionsByPlatform ?? {},
-          unstable_enablePackageExports: resolver.unstable_enablePackageExports ?? true,
-          unstable_logWarning: (message: string) =>
-            config.resolver?.unstable_logWarning?.(message),
+      const resolveContext: Record<string, any> = {
+        allowHaste: false,
+        assetExts: new Set(resolver.assetExts ?? []),
+        customResolverOptions: {},
+        dev: true,
+        disableHierarchicalLookup: resolver.disableHierarchicalLookup ?? false,
+        doesFileExist: (path: string) => fileSystemLookup(path).type === 'f',
+        extraNodeModules: resolver.extraNodeModules ?? null,
+        fileSystemLookup,
+        getPackage,
+        getPackageForModule: findClosestPackage,
+        isESMImport: dependency.isESMImport,
+        mainFields: resolver.resolverMainFields ?? ['react-native', 'browser', 'main'],
+        nodeModulesPaths: resolver.nodeModulesPaths ?? [],
+        originModulePath: importer,
+        preferNativePlatform: true,
+        projectRoot: config.projectRoot,
+        // as metro's DependencyGraph does, so an existing asset is not a failure
+        resolveAsset: (dirPath: string, assetName: string, extension: string) => {
+          const basePath = join(dirPath, assetName)
+          const assets = [
+            basePath + extension,
+            ...(resolver.assetResolutions ?? []).map(
+              (resolution: string) => `${basePath}@${resolution}x${extension}`
+            ),
+          ]
+            .map((assetPath) => fileSystemLookup(assetPath).realPath)
+            .filter((assetPath): assetPath is string => !!assetPath)
+          return assets.length ? assets : null
         },
-        dependencyDescriptor
-      )
+        resolveHasteModule: () => null,
+        resolveHastePackage: () => null,
+        resolveRequest: resolver.resolveRequest ?? null,
+        sourceExts: resolver.sourceExts ?? ['js', 'jsx', 'json', 'ts', 'tsx'],
+        unstable_conditionNames: resolver.unstable_conditionNames ?? [],
+        unstable_conditionsByPlatform: resolver.unstable_conditionsByPlatform ?? {},
+        unstable_enablePackageExports: resolver.unstable_enablePackageExports ?? true,
+        unstable_logWarning: (message: string) =>
+          config.resolver?.unstable_logWarning?.(message),
+        // metro 0.88 reads these; both default to true in its config
+        unstable_applyBrowserSpecAfterExports: true,
+        unstable_resolveExportsFromPackageRoot: true,
+      }
+      const context = {
+        dependency: dependencyDescriptor,
+        ...resolveContext,
+        redirectModulePath: (modulePath: string) =>
+          redirectModulePath(resolveContext, modulePath),
+      }
       const resolveSpecifier = () => {
         if (matchTsconfigPaths && !importer.includes(`${join('node_modules')}`)) {
           for (const candidate of matchTsconfigPaths(dependency.specifier)) {
