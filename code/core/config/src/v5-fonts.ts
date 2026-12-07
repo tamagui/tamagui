@@ -3,6 +3,7 @@ import {
   v5SystemFontLineHeight,
   v5SystemFontSizes,
 } from '@tamagui/create-system-font'
+import { tailwindFontSize, tailwindLineHeight } from './v6-tailwind-scales.generated'
 const isNative = process.env.TAMAGUI_TARGET === 'native'
 
 export { createSystemFont }
@@ -29,20 +30,29 @@ const pinFontToPx = <F extends { size: any; lineHeight?: any }>(font: F): F => (
   ...(font.lineHeight ? { lineHeight: toPxScale(font.lineHeight) } : null),
 })
 
+// adds the named type scale v6 fonts carry (xs, sm, base, lg...), which the shared skins use
+const withNamedTypeScale = <F extends { size: object; lineHeight: object }>(font: F) => ({
+  ...font,
+  size: { ...font.size, ...tailwindFontSize },
+  lineHeight: { ...font.lineHeight, ...tailwindLineHeight },
+})
+
 export const fonts = {
-  body: pinFontToPx(createSystemFont(v5Scale)),
+  body: pinFontToPx(withNamedTypeScale(createSystemFont(v5Scale))),
   heading: pinFontToPx(
-    createSystemFont({
-      ...v5Scale,
-      font: {
-        weight: {
-          0: '600',
-          6: '700',
-          9: '800',
+    withNamedTypeScale(
+      createSystemFont({
+        ...v5Scale,
+        font: {
+          weight: {
+            0: '600',
+            6: '700',
+            9: '800',
+          },
         },
-      },
-      sizeLineHeight: headingLineHeight,
-    })
+        sizeLineHeight: headingLineHeight,
+      })
+    )
   ),
 }
 

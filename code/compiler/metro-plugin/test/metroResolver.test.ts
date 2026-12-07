@@ -37,7 +37,7 @@ test('resolves asset requires without a compiler source record', async () => {
 test('accepts the metro 0.87 resolver that expo sdk 58 ships', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'tamagui-metro-resolver-'))
   directories.push(dir)
-  // 0.85 to 0.87 keep the resolve and createDefaultContext contract, so a
+  // 0.85 to 0.87 keep the resolve and PackageResolve contract, so a
   // project resolving 0.87.1 runs the installed resolver under that version
   const installed = dirname(
     createRequire(import.meta.url).resolve('metro-resolver/package.json')
@@ -56,8 +56,8 @@ test('accepts the metro 0.87 resolver that expo sdk 58 ships', async () => {
     `module.exports = require(${JSON.stringify(installed)})`
   )
   await writeFile(
-    join(resolverDir, 'private/createDefaultContext.js'),
-    `module.exports = require(${JSON.stringify(join(installed, 'src/createDefaultContext.js'))})`
+    join(resolverDir, 'private/PackageResolve.js'),
+    `module.exports = require(${JSON.stringify(join(installed, 'src/PackageResolve.js'))})`
   )
 
   const resolver = createMetroCompilerResolver({ projectRoot: dir })
