@@ -220,7 +220,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE="${{ github.event.pull_request.base.sha }}"
             BASE_REF="${{ github.base_ref }}"
-            HEAD_REF="${{ github.head_ref }}"
+            HEAD_REF="${HEAD_REF_2}"
 
             if [ "$BASE_REF" = "v3-beta" ] || [[ "$BASE_REF" == v3-* ]] || [[ "$HEAD_REF" == v3-* ]]; then
               echo "relevant=true" >> $GITHUB_OUTPUT
@@ -259,6 +259,8 @@ jobs:
             echo "relevant=false" >> $GITHUB_OUTPUT
             echo "::notice::Integration tests skipped — no changes in kitchen-sink dependency tree"
           fi
+        env:
+          HEAD_REF_2: ${{ github.head_ref }}
 
   integration-tests:
     needs: [changes, playwright-browsers]
