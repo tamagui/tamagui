@@ -551,11 +551,6 @@ export const build = async (
         }
 
         if (nativeOut.output.code) {
-          if (nativeOut.output.changed) {
-            stats.filesProcessed++
-            stats.flattened += nativeOut.plan.stats.flattened
-          }
-
           // Track original if overwriting existing file (skip if using output dir or outputAround)
           if (
             !outputDir &&
