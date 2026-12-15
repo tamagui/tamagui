@@ -40,12 +40,55 @@ const emptyObject = {}
 const emptyArray = []
 
 /**
- * Safari produces very large identifiers that would cause the `touchBank` array
- * length to be so large as to crash the browser, if not normalized like this.
- * In the future the `touchBank` should use an object/map instead.
+ * Touch identifiers are only unique while a touch is active and can be any
+ * integer: Safari produces very large values and Firefox for iOS negative ones.
+ * Each active touch keeps the lowest free slot for its whole lifetime, so
+ * simultaneous touches never share a `touchBank` record (a modulo would map
+ * 101 and 121 to the same slot) and the bank stays as small as the number of
+ * fingers on the screen.
  */
-function normalizeIdentifier(identifier) {
-  return identifier > 20 ? identifier % 20 : identifier
+const touchSlots = new Map<number, number>()
+
+function normalizeIdentifier(identifier: number): number {
+  const slot = touchSlots.get(identifier)
+  return slot === undefined ? 0 : slot
+}
+
+/**
+ * Assigns slots to touches that just started and frees slots of touches the
+ * browser no longer reports (for example after a lost touchend when a node
+ * unmounts mid-gesture), marking their records inactive.
+ */
+function syncTouchSlots(domEvent: any, touchHistoryStore: ResponderTouchHistoryStore) {
+  const present = new Set<number>()
+  for (const list of [domEvent.touches, domEvent.changedTouches]) {
+    if (!list) continue
+    for (let i = 0; i < list.length; i++) present.add(list[i].identifier)
+  }
+  const used = new Set<number>()
+  touchSlots.forEach((slot, identifier) => {
+    if (present.has(identifier)) {
+      used.add(slot)
+      return
+    }
+    touchSlots.delete(identifier)
+    const record = touchHistoryStore?.touchHistory?.touchBank[slot]
+    if (record) record.touchActive = false
+  })
+  present.forEach((identifier) => {
+    if (touchSlots.has(identifier)) return
+    let slot = 0
+    while (used.has(slot)) slot++
+    used.add(slot)
+    touchSlots.set(identifier, slot)
+  })
+}
+
+/** Frees the slots of touches that ended or were cancelled by this event. */
+function releaseTouchSlots(domEvent: any) {
+  if (domEvent.type !== 'touchend' && domEvent.type !== 'touchcancel') return
+  const list = domEvent.changedTouches
+  for (let i = 0; i < list.length; i++) touchSlots.delete(list[i].identifier)
 }
 
 /**
@@ -56,6 +99,9 @@ export function createResponderEvent(
   domEvent: any,
   responderTouchHistoryStore: ResponderTouchHistoryStore
 ): ResponderEvent {
+  // Only touch events carry touch lists. terminateResponder() and mouse events must
+  // not release the slots of fingers that are still on the screen.
+  if (domEvent.changedTouches) syncTouchSlots(domEvent, responderTouchHistoryStore)
   let rect
   let propagationWasStopped = false
   let changedTouches
@@ -67,7 +113,9 @@ export function createResponderEvent(
   const metaKey = domEvent.metaKey === true
   const shiftKey = domEvent.shiftKey === true
   const force = domEventChangedTouches?.[0].force || 0
-  const identifier = normalizeIdentifier(domEventChangedTouches?.[0].identifier || 0)
+  const identifier = domEventChangedTouches?.[0]
+    ? normalizeIdentifier(domEventChangedTouches[0].identifier)
+    : 0
   const clientX = domEventChangedTouches?.[0].clientX || domEvent.clientX
   const clientY = domEventChangedTouches?.[0].clientY || domEvent.clientY
   const pageX = domEventChangedTouches?.[0].pageX || domEvent.pageX
@@ -186,5 +234,6 @@ export function createResponderEvent(
     }
   }
 
+  releaseTouchSlots(domEvent)
   return responderEvent as any
 }
