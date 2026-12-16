@@ -7,14 +7,10 @@ import path from 'node:path'
 import chalk from 'chalk'
 import { pascalCase } from 'change-case'
 import { copy, ensureDir, readFileSync } from 'fs-extra'
-import { marked } from 'marked'
-import TerminalRenderer from 'marked-terminal'
 import open from 'opener'
 import prompts from 'prompts'
 
-marked.setOptions({
-  renderer: new TerminalRenderer(),
-})
+import { renderPackageReadme } from './renderReadme'
 
 const home = homedir()
 const tamaguiDir = path.join(home, '.tamagui')
@@ -119,7 +115,7 @@ export const installGeneratedPackage = async (type: string, packagesPath?: strin
 
   const readmePath = path.join(finalDir, 'README.md')
   if (existsSync(readmePath)) {
-    console.info(marked.parse(readFileSync(readmePath).toString()))
+    console.info(renderPackageReadme(readFileSync(readmePath).toString()))
   }
 }
 
