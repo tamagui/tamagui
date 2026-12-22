@@ -1071,6 +1071,14 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
           `${maxSnapPoint}${isWeb ? (modal ? 'dvh' : '%') : '%'}`
         : maxSnapPoint
 
+    // a native fit sheet is as tall as its content, so content taller than the
+    // screen would put its top under the status bar. cap this outer view: a max
+    // height further in resolves against a parent with no height of its own.
+    const maxFitHeight =
+      !isWeb && modal && hasFit
+        ? (effScreenSize || getStableViewportHeight()) - safeAreaTopInset
+        : undefined
+
     const setHasScrollView = React.useCallback((val: boolean) => {
       hasScrollView.current = val
     }, [])
@@ -1146,6 +1154,7 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
                       width: '100%',
                       height: forcedContentHeight,
                       minHeight: forcedContentHeight,
+                      maxHeight: maxFitHeight,
                       ...(applyHidden && { display: 'none' }),
                       ...((shouldHideParentSheet || !open) && {
                         pointerEvents: 'none',
