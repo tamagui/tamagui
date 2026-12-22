@@ -20,12 +20,14 @@ export function useResponderEvents(
   configIn: ResponderSystem.ResponderConfig = emptyObject
 ) {
   const config = getResponderConfigIfDefined(configIn)
-  // tamagui + rnw compat
-  const node = hostRef?.current?.host || hostRef?.current
 
   // Register and unregister with the Responder System as necessary
   React.useEffect(() => {
     if (config === emptyObject) return
+
+    // read the node here, not in render: the ref is still empty during the first
+    // render, and a component that renders only once would never get its listeners
+    const node = getHostNode(hostRef)
 
     ResponderSystem.attachListeners()
 
@@ -45,10 +47,17 @@ export function useResponderEvents(
 
   if (process.env.NODE_ENV === 'development') {
     React.useDebugValue({
-      isResponder: node === ResponderSystem.getResponderNode(),
+      isResponder: getHostNode(hostRef) === ResponderSystem.getResponderNode(),
     })
     React.useDebugValue(config)
   }
+}
+
+// tamagui + rnw compat. a link element has a `host` of its own, the host of its
+// url as a string, so only an object counts
+function getHostNode(hostRef: any) {
+  const current = hostRef?.current
+  return current?.host && typeof current.host === 'object' ? current.host : current
 }
 
 export function getResponderConfigIfDefined({
