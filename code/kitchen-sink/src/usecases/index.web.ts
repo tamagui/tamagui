@@ -255,6 +255,7 @@ const loaders: Record<string, () => ComponentType<any>> = {
   Shadows: () => require('./Shadows').Shadows,
   ShorthandVariables: () => require('./ShorthandVariables').ShorthandVariables,
   SheetAnimationCase: () => require('./SheetAnimationCase').SheetAnimationCase,
+  SheetReopenDragCase: () => require('./SheetReopenDragCase').SheetReopenDragCase,
   SheetOnAnimationCompleteCase: () =>
     require('./SheetOnAnimationCompleteCase').SheetOnAnimationCompleteCase,
   SheetDragCase: () => require('./SheetDragCase').SheetDragCase,
