@@ -1046,8 +1046,22 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
     // frame size. the closed-but-never-opened frame stays off screen via its
     // translateY, so leaving it laid out is not visible.
     const [isFullyClosed, setIsFullyClosed] = React.useState(false)
+    const hasCommittedClosed = React.useRef(false)
+    useIsomorphicLayoutEffect(() => {
+      hasCommittedClosed.current = isFullyClosed
+    }, [isFullyClosed])
     if (open && isFullyClosed) {
       setIsFullyClosed(false)
+      // native: the children were unmounted, so the portal host mounts a new frame
+      // after this commit. with the old frame size the open animation would start
+      // before that frame exists, and on android it can keep its first, off-screen
+      // transform. measure it again, the same as on a first open. a reopen that
+      // batches with the end of the close keeps its frame, and gets no new layout.
+      if (!isWeb && modal && unmountChildrenWhenHidden && hasCommittedClosed.current) {
+        at.current = hiddenSize
+        setFrameSize(0)
+        setDisableAnimation(true)
+      }
     }
     // whether the sheet is visually active: open, or still animating out.
     // isFullyClosed only flips true from the close-animation-complete callback,
