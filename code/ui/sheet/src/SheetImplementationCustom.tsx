@@ -8,6 +8,7 @@ import { FocusScope } from '@tamagui/focus-scope'
 import {
   LayoutMeasurementController,
   View as TamaguiView,
+  createChangeEventDetails,
   useAnimationDriver,
   useAnimatedNumber,
   useAnimatedNumberStyle,
@@ -104,6 +105,7 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
       portalProps,
       containerComponent: ContainerComponent = React.Fragment,
       onTransition,
+      onEscapeKeyDown,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledby,
     } = props
@@ -921,6 +923,12 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
       }
     }, [open])
 
+    const handleEscape = useEvent((event: KeyboardEvent) => {
+      const details = createChangeEventDetails('escape-key', event, event.target)
+      onEscapeKeyDown?.(details)
+      if (!details.isCanceled) state.setOpen(false)
+    })
+
     React.useEffect(() => {
       if (!isWeb || !modal || !open || shouldHideParentSheet) return
 
@@ -932,7 +940,7 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
           // only the top-most open modal sheet responds so a nested sheet
           // doesn't take its parent down with it
           if (sheetEscapeLayers[sheetEscapeLayers.length - 1] === layer) {
-            state.setOpen(false)
+            handleEscape(event)
           }
         }
       }
@@ -945,7 +953,7 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
         }
         document.removeEventListener('keydown', onKeyDown)
       }
-    }, [modal, open, shouldHideParentSheet, state.setOpen])
+    }, [modal, open, shouldHideParentSheet])
 
     // gesture handler hook for RNGH-based gesture coordination
     const { panGesture, panGestureRef, gestureHandlerEnabled } = useGestureHandlerPan({

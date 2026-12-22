@@ -1,4 +1,8 @@
-import type { AnimatedNumberStrategy, TransitionProp } from '@tamagui/core'
+import type {
+  AnimatedNumberStrategy,
+  TamaguiChangeEventDetails,
+  TransitionProp,
+} from '@tamagui/core'
 import type { PortalProps } from '@tamagui/portal'
 import type { PanResponderConfig } from '@tamagui/react-native-pan-responder'
 import type { RemoveScroll } from '@tamagui/remove-scroll'
@@ -110,6 +114,14 @@ export type SheetProps = SheetScopedProps<{
    * Available on Tamagui's custom Sheet, not the native iOS system sheet.
    */
   onTransition?: (e: SheetTransitionEvent) => void
+
+  /**
+   * (Web only) Called when Escape is pressed while this is the top-most open
+   * modal sheet. Call `details.cancel()` to keep the sheet open.
+   */
+  onEscapeKeyDown?: (
+    details: TamaguiChangeEventDetails<'escape-key', KeyboardEvent>
+  ) => void
 }>
 
 export type SheetTransitionCause = 'open' | 'close' | 'snap'

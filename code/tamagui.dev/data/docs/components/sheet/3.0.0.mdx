@@ -118,6 +118,11 @@ Contains every component for the sheet.
       description: `Controls tapping on the overlay to close, defaults to true.`,
     },
     {
+      name: 'onEscapeKeyDown',
+      type: `(details: TamaguiChangeEventDetails<'escape-key', KeyboardEvent>) => void`,
+      description: `(Web only) Called when Escape is pressed while this is the top-most open modal sheet. Call details.cancel() to keep the sheet open.`,
+    },
+    {
       name: 'transitionConfig',
       type: 'AnimatedNumberStrategy',
       description: `Customize the animation strategy for position transitions.`,
