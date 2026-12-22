@@ -128,6 +128,12 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
     const { open, controller, isHidden } = state
     const openRef = React.useRef(open)
     openRef.current = open
+    // a sheet closed since mount stays laid out so it can be measured, which is
+    // not the same as a sheet that opened and then closed
+    const hasEverOpened = React.useRef(open)
+    if (open) {
+      hasEverOpened.current = true
+    }
 
     const sheetRef = React.useRef<View>(undefined as unknown as View)
     const ref = useComposedRefs(forwardedRef, sheetRef, providerProps.contentRef as any)
@@ -464,9 +470,7 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
       }
     }
 
-    const animateTo = useEvent((position: number, animationOverride?: any) => {
-      if (frameSize === 0) return
-
+    function getCloseTarget() {
       // use effScreenSize (the frozen anchor space the positions were built in) for
       // the off-screen/close target too, so a close while the keyboard is still up
       // animates fully out instead of to a mismatched live screenSize.
@@ -476,9 +480,29 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
       // below the current viewport, so a sheet parked at effScreenSize would peek
       // back in as the page scrolls. getMaxViewportHeight floors the target past
       // anything Safari can expose.
-      const closeTarget = isWeb
-        ? Math.max(effScreenSize, getMaxViewportHeight())
-        : effScreenSize
+      return isWeb ? Math.max(effScreenSize, getMaxViewportHeight()) : effScreenSize
+    }
+
+    // a close with no distance left to animate is still a completed close, and
+    // must release the same lifecycle consumers as an animated one.
+    function completeClose(value: number) {
+      if (pendingTransitionRef.current) {
+        emitTransition('end', pendingTransitionRef.current, false)
+        pendingTransitionRef.current = null
+      }
+      stopSpring()
+      const event = { cause: 'close' as const, position: value }
+      lastPositionIndexRef.current = -1
+      emitTransition('start', event)
+      isParkedClosedRef.current = true
+      setIsFullyClosed(true)
+      emitTransition('end', event, true)
+    }
+
+    const animateTo = useEvent((position: number, animationOverride?: any) => {
+      if (frameSize === 0) return
+
+      const closeTarget = getCloseTarget()
       // dismissOnSnapToBottom appends an offscreen snap point. Gesture release
       // calls setPosition(dismissIndex) and animateTo(dismissIndex) in the same
       // event, before React commits open=false and turns the provider position
@@ -490,22 +514,19 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
       const toValue = isOpenAnimation ? activePositions[position] : closeTarget
 
       if (at.current === toValue) {
-        // a drag can land exactly on the synthetic dismiss point. there is no
-        // remaining distance to animate, but it is still a completed close and
-        // must release the same lifecycle consumers as an animated dismissal.
-        if (isDismissPosition) {
-          if (pendingTransitionRef.current) {
-            emitTransition('end', pendingTransitionRef.current, false)
-            pendingTransitionRef.current = null
-          }
-          stopSpring()
-          const event = { cause: 'close' as const, position: toValue }
-          lastPositionIndexRef.current = -1
-          emitTransition('start', event)
+        // a drag can land exactly on the synthetic dismiss point, and a sheet can
+        // close in the same update that starts its open animation. both are at the
+        // close target already. a pending transition there is the close itself,
+        // still animating.
+        const closedBeforeOpening =
+          !isOpenAnimation &&
+          !open &&
+          hasEverOpened.current &&
+          !isFullyClosed &&
+          !pendingTransitionRef.current
+        if (isDismissPosition || closedBeforeOpening) {
           syncAnimatedPosition(toValue)
-          isParkedClosedRef.current = true
-          setIsFullyClosed(true)
-          emitTransition('end', event, true)
+          completeClose(toValue)
         }
         return
       }
@@ -608,6 +629,17 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
       // first render off screen for ssr safety (hiddenSize)
       // then render to bottom of screen without animation (screenSize)
       // then add the animation as it animates from screenSize to position
+
+      // closed during those steps: there is nothing on screen to animate out
+      if (!open && hasEverOpened.current && (hasntMeasured || disableAnimation)) {
+        if (!isFullyClosed) {
+          const closeTarget = getCloseTarget()
+          // park where a close animation ends, so none starts once the step is over
+          if (!hasntMeasured) setAnimatedPositionDirect(closeTarget)
+          completeClose(closeTarget)
+        }
+        return
+      }
 
       if (hasntMeasured && screenSize && frameSize) {
         at.current = screenSize
@@ -1051,13 +1083,9 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
     }
     // whether the sheet is visually active: open, or still animating out.
     // isFullyClosed only flips true from the close-animation-complete callback,
-    // so it stays false for a mounted-but-never-opened sheet - track first open
-    // separately so a closed sheet is inactive from mount. drives the portal
+    // so it stays false for a mounted-but-never-opened sheet - hasEverOpened
+    // keeps a closed sheet inactive from mount. drives the portal
     // host's visibility (see Portal.tsx on why closed hosts must be hidden).
-    const hasEverOpened = React.useRef(open)
-    if (open) {
-      hasEverOpened.current = true
-    }
     const isVisuallyActive = open || (hasEverOpened.current && !isFullyClosed)
     // shouldHideParentSheet (a nested sheet on native gorhom) hides the parent
     // immediately; disableHideWhenClosed opts the closed wrapper out of hiding
