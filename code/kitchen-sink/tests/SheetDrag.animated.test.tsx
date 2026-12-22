@@ -115,6 +115,46 @@ test.describe('Sheet drag interactions', () => {
     await expect(dismissCount).toContainText('1')
   })
 
+  test('dismissing by drag animates the sheet out from where it was released', async ({
+    page,
+  }) => {
+    const handle = page.getByTestId('dismiss-drag-handle')
+
+    await page.getByTestId('dismiss-drag-trigger').click()
+    await expect(page.getByTestId('dismiss-drag-frame')).toBeVisible({ timeout: 5000 })
+    await page.waitForTimeout(800)
+
+    const box = (await handle.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (let i = 1; i <= 15; i++) {
+      await page.mouse.move(x, y + 15 * i)
+      await page.waitForTimeout(16)
+    }
+
+    // record where the handle is on every frame until the sheet is hidden
+    await handle.evaluate((node) => {
+      const tops: number[] = []
+      ;(window as any).__releaseTops = tops
+      const sample = () => {
+        const rect = node.getBoundingClientRect()
+        if (!rect.width) return
+        tops.push(rect.top)
+        requestAnimationFrame(sample)
+      }
+      sample()
+    })
+    await page.mouse.up()
+    await expect(page.getByTestId('dismiss-drag-count')).toContainText('1')
+    await page.waitForTimeout(1000)
+
+    const tops: number[] = await page.evaluate(() => (window as any).__releaseTops)
+    const between = tops.filter((top) => top > tops[0] + 5 && top < 844)
+    expect(new Set(between.map(Math.round)).size).toBeGreaterThan(2)
+  })
+
   test('partial drag snaps back to original position', async ({ page }) => {
     const trigger = page.getByTestId('drag-percent-trigger')
     const frame = page.getByTestId('drag-percent-frame')
