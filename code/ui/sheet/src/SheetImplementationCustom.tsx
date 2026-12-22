@@ -866,7 +866,6 @@ export const SheetImplementationCustom = createRefComponent<View, SheetProps>(
 
           setAnimatedPositionDirect(to)
         },
-        onPanResponderEnd: finish,
         onPanResponderTerminate: finish,
         onPanResponderRelease: finish,
       }
