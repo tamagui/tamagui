@@ -36,6 +36,7 @@ export function useRadioGroup(params: UseRadioGroupParams) {
     orientation,
     ref,
   } = params
+  const arrowNavigation = useRef(false)
   const [value, setValue] = useControllableState({
     prop: valueProp,
     defaultProp: defaultValue!,
@@ -44,6 +45,7 @@ export function useRadioGroup(params: UseRadioGroupParams) {
 
   return {
     providerValue: {
+      arrowNavigation,
       value,
       onChange: setValue,
       required,
@@ -60,6 +62,19 @@ export function useRadioGroup(params: UseRadioGroupParams) {
     rovingFocusGroupAttrs: {
       orientation,
       loop: true,
+      ...(isWeb && {
+        onKeyDown(event: RadioEvent<'onKeyDown'>) {
+          if (!event.defaultPrevented || !ARROW_KEYS.includes(event.nativeEvent.key)) {
+            return
+          }
+          // Roving focus queues the move on the item before this event reaches the group.
+          // Keep its intent through the move even if keyup arrives first.
+          arrowNavigation.current = true
+          setTimeout(() => {
+            arrowNavigation.current = false
+          })
+        },
+      }),
     },
   }
 }
@@ -77,6 +92,7 @@ interface UseRadioItemParams {
 }
 
 export type RadioGroupContextValue = {
+  arrowNavigation?: React.RefObject<boolean>
   value?: string
   disabled?: boolean
   required?: boolean
@@ -105,6 +121,7 @@ export const useRadioGroupItem = (params: UseRadioItemParams) => {
     onFocus,
   } = params
   const {
+    arrowNavigation,
     value: groupValue,
     disabled,
     required,
@@ -117,8 +134,7 @@ export const useRadioGroupItem = (params: UseRadioItemParams) => {
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const hasConsumerStoppedPropagationRef = useRef(false)
   const ref = useRef<any>(null)
-  const composedRefs = useComposedRefs(refProp, (node) => setButton(node), ref)
-  const isArrowKeyPressedRef = useRef(false)
+  const composedRefs = useComposedRefs(refProp, setButton as any, ref)
 
   const isFormControl = isWeb ? (button ? Boolean(button.closest('form')) : true) : false
 
@@ -126,25 +142,6 @@ export const useRadioGroupItem = (params: UseRadioItemParams) => {
 
   const labelId = useLabelContext(button)
   const labelledBy = ariaLabelledby || labelId
-
-  useEffect(() => {
-    if (isWeb) {
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (ARROW_KEYS.includes(event.key)) {
-          isArrowKeyPressedRef.current = true
-        }
-      }
-      const handleKeyUp = () => {
-        isArrowKeyPressedRef.current = false
-      }
-      document.addEventListener('keydown', handleKeyDown)
-      document.addEventListener('keyup', handleKeyUp)
-      return () => {
-        document.removeEventListener('keydown', handleKeyDown)
-        document.removeEventListener('keyup', handleKeyUp)
-      }
-    }
-  }, [])
 
   if (process.env.TAMAGUI_TARGET === 'native') {
     useEffect(() => {
@@ -238,7 +235,8 @@ export const useRadioGroupItem = (params: UseRadioItemParams) => {
              * and we need to "check" it in that case. We click it to "check" it (instead
              * of updating `context.value`) so that the radio change event fires.
              */
-            if (isArrowKeyPressedRef.current) {
+            if (arrowNavigation?.current) {
+              arrowNavigation.current = false
               ;(ref.current as HTMLButtonElement)?.click()
             }
           }

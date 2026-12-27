@@ -55,6 +55,22 @@ test('arrow keys move within a group and skip a disabled item', async ({ page })
   await expect(page.getByTestId('tab-a')).toBeFocused()
 })
 
+test('arrow keys move both focus and selection in a radio group', async ({ page }) => {
+  const first = page.getByTestId('radio-one')
+  const second = page.getByTestId('radio-two')
+  await first.focus()
+
+  await page.keyboard.press('ArrowDown')
+  await expect(second).toBeFocused()
+  await expect(second).toBeChecked()
+  await expect(first).not.toBeChecked()
+
+  await page.keyboard.press('ArrowUp')
+  await expect(first).toBeFocused()
+  await expect(first).toBeChecked()
+  await expect(second).not.toBeChecked()
+})
+
 test('only the current item carries the tab stop', async ({ page }) => {
   await page.getByTestId('tab-a').focus()
 

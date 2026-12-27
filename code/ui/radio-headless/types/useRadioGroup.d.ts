@@ -15,6 +15,7 @@ interface UseRadioGroupParams {
 }
 export declare function useRadioGroup(params: UseRadioGroupParams): {
     providerValue: {
+        arrowNavigation: import("react").RefObject<boolean>;
         value: string;
         onChange: import("@tamagui/use-controllable-state").ControllableStateSetter<string, import("@tamagui/web").TamaguiChangeEventDetails>;
         required: boolean | undefined;
@@ -31,6 +32,7 @@ export declare function useRadioGroup(params: UseRadioGroupParams): {
     rovingFocusGroupAttrs: {
         orientation: "horizontal" | "vertical";
         loop: boolean;
+        onKeyDown?: ((event: RadioEvent<'onKeyDown'>) => void) | undefined;
     };
 };
 interface UseRadioItemParams {
@@ -45,6 +47,7 @@ interface UseRadioItemParams {
     onFocus?: ViewProps['onFocus'];
 }
 export type RadioGroupContextValue = {
+    arrowNavigation?: React.RefObject<boolean>;
     value?: string;
     disabled?: boolean;
     required?: boolean;
