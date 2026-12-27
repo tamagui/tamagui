@@ -141,6 +141,7 @@ const RadioGroupItem = createStyledHOC(
       labelledBy,
       onPress,
       onKeyDown,
+      onFocus,
       disabled,
       id,
       activeStyle,
@@ -158,12 +159,14 @@ const RadioGroupItem = createStyledHOC(
       native,
     } = useRadioGroupItem({
       radioGroupContext: RadioGroupContext,
+      ref,
       value,
       id,
       labelledBy,
       disabled,
       onPress: onPress!,
       onKeyDown,
+      onFocus,
     })
 
     return (
@@ -175,8 +178,8 @@ const RadioGroupItem = createStyledHOC(
             <RovingFocusGroup.Item {...rovingFocusGroupAttrs}>
               <RadioGroupItemFrame
                 theme={checked ? (activeTheme ?? null) : null}
+                onFocus={onFocus}
                 {...frameAttrs}
-                ref={ref}
                 {...rest}
                 style={[rest.style, checked && activeStyle]}
               />
