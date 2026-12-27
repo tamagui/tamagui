@@ -222,9 +222,16 @@ if (ENABLE) {
   scheduleLayoutFrame()
 }
 
+// Native consumers of core do not necessarily load lib.dom.
+type LayoutRect = typeof globalThis extends { DOMRectReadOnly: { prototype: infer Rect } }
+  ? Rect
+  : Readonly<
+      Record<'x' | 'y' | 'width' | 'height' | 'top' | 'bottom' | 'left' | 'right', number>
+    >
+
 export const getElementLayoutEvent = (
-  nodeRect: DOMRectReadOnly,
-  parentRect: DOMRectReadOnly,
+  nodeRect: LayoutRect,
+  parentRect: LayoutRect,
   node?: HTMLElement
 ): LayoutEvent => ({
   nativeEvent: {
@@ -360,7 +367,7 @@ function ensureWebElement<X>(x: X): HTMLElement | undefined {
 
 export const getBoundingClientRectAsync = (
   node: HTMLElement | null
-): Promise<DOMRectReadOnly | false> =>
+): Promise<LayoutRect | false> =>
   new Promise((res) => {
     if (!node || node.nodeType !== 1) return res(false)
     const io = new IntersectionObserver((entries) => {

@@ -87,7 +87,7 @@ export type TamaguiComponentPropsBaseBase = {
      * @example render={<a href="/" />}
      * @example render={(props, state) => <MyComponent {...props} isPressed={state.press} />}
      */
-    render?: keyof HTMLElementTagNameMap | (string & {}) | React.ReactElement | ((props: Record<string, any> & {
+    render?: keyof React.JSX.IntrinsicElements | (string & {}) | React.ReactElement | ((props: Record<string, any> & {
         ref?: React.Ref<any>;
     }, state: TamaguiComponentState) => React.ReactElement);
     /**

@@ -13,6 +13,7 @@
 /* oxlint-disable typescript/no-misused-new */
 
 import type * as React from 'react'
+import type { DOMRect, NativeTimer } from './generated-globals.js'
 
 export type AccessibilityActionEvent = NativeSyntheticEvent<
   Readonly<{
@@ -4138,14 +4139,14 @@ export interface TextStyleIOS extends ViewStyle {
 }
 
 export interface TimerMixin {
-  setTimeout: typeof setTimeout
-  clearTimeout: typeof clearTimeout
-  setInterval: typeof setInterval
-  clearInterval: typeof clearInterval
-  setImmediate: typeof setImmediate
-  clearImmediate: typeof clearImmediate
-  requestAnimationFrame: typeof requestAnimationFrame
-  cancelAnimationFrame: typeof cancelAnimationFrame
+  setTimeout: NativeTimer<'setTimeout'>
+  clearTimeout: NativeTimer<'clearTimeout'>
+  setInterval: NativeTimer<'setInterval'>
+  clearInterval: NativeTimer<'clearInterval'>
+  setImmediate: NativeTimer<'setImmediate'>
+  clearImmediate: NativeTimer<'clearImmediate'>
+  requestAnimationFrame: NativeTimer<'requestAnimationFrame'>
+  cancelAnimationFrame: NativeTimer<'cancelAnimationFrame'>
 }
 
 export interface Touchable {
