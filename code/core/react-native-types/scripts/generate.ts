@@ -66,7 +66,19 @@ const ROOTS = [
   'ViewStyle',
 ]
 
-/** names TypeScript or React provides, so a reference to one is not a leak */
+// RN declares these in a global block. Keep the copied signatures module-local.
+const TIMERS = new Set([
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'setImmediate',
+  'clearImmediate',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+])
+
+/** names supplied by TypeScript, React or the native globals below */
 const AMBIENT = new Set([
   'Array',
   'ReadonlyArray',
@@ -120,15 +132,7 @@ const AMBIENT = new Set([
   'Blob',
   'FormData',
   'Headers',
-  // ambient globals `TimerMixin` declares methods for
-  'setTimeout',
-  'clearTimeout',
-  'setInterval',
-  'clearInterval',
-  'setImmediate',
-  'clearImmediate',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
+  ...TIMERS,
 ])
 
 function collectDtsFiles(dir: string, out: string[] = []) {
@@ -316,10 +320,11 @@ if (!files.length) {
   process.exit(1)
 }
 
+const globalsFile = resolve(RN, 'src/types/globals.d.ts')
 const configPath = resolve(PKG, '.generate.tsconfig.json')
 const config = JSON.stringify({
   compilerOptions: { noLib: true, skipLibCheck: true },
-  files,
+  files: [...files, globalsFile],
 })
 const api = new API({
   cwd: PKG,
@@ -402,10 +407,19 @@ function collect(roots: string[], entry: string, animatedFile: string) {
   while (queue.length) {
     const { name, from } = queue.shift()!
     if (missing.has(name)) continue
-    const decl = lookup(name, from)
+    let decl = lookup(name, from)
     if (!decl) {
       missing.set(name, via.get(name) ?? '(root)')
       continue
+    }
+    // RN re-exports a local function via `const $$View: typeof View`. An
+    // export alias is not a local binding: retain the function and its wrapper.
+    if (decl.name !== name && decl.text === `const ${decl.name}: typeof ${name}`) {
+      const local = parsed.get(decl.file)?.decls.get(name)
+      if (local && ts.isFunctionDeclaration(local.node)) {
+        collected.set(decl.name, decl)
+        decl = local
+      }
     }
     // checked before the dedupe, so a name that means two different things in two
     // different files is caught rather than silently emitted as whichever won
@@ -497,6 +511,23 @@ function emitInstance(decl: Decl) {
   if (legacyInstances.has(decl.name) && ts.isTypeAliasDeclaration(decl.node)) {
     return `export interface ${decl.name} extends ${decl.node.type.getText(program.getSourceFile(decl.file))} {}`
   }
+  // RN's strict entry has an incompatible override: only a document has null
+  // textContent. Preserve the plain node's string type and the legacy entry.
+  if (ts.isClassDeclaration(decl.node)) {
+    if (decl.name === 'ReadOnlyNode') {
+      return emit(decl)
+        .replace(
+          'class ReadOnlyNode extends',
+          'class ReadOnlyNode<Text extends string | null = string> extends'
+        )
+        .replace('get textContent(): string;', 'get textContent(): Text;')
+    }
+    if (decl.name === 'ReactNativeDocument')
+      return emit(decl).replace('extends ReadOnlyNode {', 'extends ReadOnlyNode<null> {')
+  }
+  if (decl.name === 'TimerMixin') {
+    return emit(decl).replace(/typeof (\w+)/g, "NativeTimer<'$1'>")
+  }
   return emit(decl)
 }
 function emitGraph(graph: ReturnType<typeof collect>) {
@@ -513,8 +544,55 @@ function emitGraph(graph: ReturnType<typeof collect>) {
             .replaceAll('Animated.Value', 'AnimatedValue'),
         })
       ),
-    ...[...graph.exportAliases].map(([alias, name]) => `export { ${name} as ${alias} }`),
+    ...[...graph.exportAliases].map(([alias, name]) => {
+      // Type references within the file also need the import's local name.
+      const decl = graph.collected.get(alias)!
+      return (ts.isInterfaceDeclaration(decl.node) ||
+        ts.isTypeAliasDeclaration(decl.node)) &&
+        !decl.node.typeParameters?.length
+        ? `export type ${alias} = ${name}`
+        : `export { ${name} as ${alias} }`
+    }),
   ].join('\n\n')
+}
+// Do not load lib.dom or @types/node into consumers just to satisfy these names.
+function emitGlobals() {
+  const source = program.getSourceFile(globalsFile)!
+  const globals = source.statements.find(
+    (node): node is ts.ModuleDeclaration =>
+      ts.isModuleDeclaration(node) && node.name.getText(source) === 'global'
+  )
+  const block = globals?.body
+  if (!block || !ts.isModuleBlock(block))
+    throw new Error('Missing RN global declarations')
+  const rects: string[] = []
+  const timers: string[] = []
+  const missing = new Set(['DOMRect', 'DOMRectReadOnly', ...TIMERS])
+  for (const node of block.statements) {
+    if (
+      ts.isInterfaceDeclaration(node) &&
+      ['DOMRect', 'DOMRectReadOnly'].includes(node.name.text)
+    ) {
+      rects.push(`export ${node.getText(source)}`)
+      missing.delete(node.name.text)
+    }
+    if (ts.isFunctionDeclaration(node) && node.name && TIMERS.has(node.name.text)) {
+      timers.push(node.getText(source))
+      missing.delete(node.name.text)
+    }
+  }
+  if (missing.size) throw new Error(`Missing RN globals: ${[...missing].join(', ')}`)
+  return `/** Generated by bun run generate from react-native ${version}. Do not edit. */
+${rects.join('\n')}
+
+declare namespace NativeTimers {
+${timers.join('\n')}
+}
+
+// Keep overloads from the host environment where available.
+export type NativeTimer<K extends keyof typeof NativeTimers> =
+  K extends keyof typeof globalThis ? (typeof globalThis)[K] : (typeof NativeTimers)[K]
+`
 }
 const body = emitGraph({ collected, exportAliases })
 const legacyBody = [
@@ -523,7 +601,7 @@ const legacyBody = [
     ([name, base]) => `export interface ${name} extends ${base} {}`
   ),
 ].join('\n\n')
-const header = (count: number) => `/**
+const header = (count: number, legacy = false) => `/**
  * GENERATED by \`bun run generate\` from react-native ${version}. Do not edit.
  *
  * ${count} declarations reached from ${ROOTS.length} roots, plus
@@ -538,13 +616,16 @@ const header = (count: number) => `/**
 /* oxlint-disable typescript/no-misused-new */
 
 import type * as React from 'react'
+import type { DOMRect${legacy ? ', NativeTimer' : ''} } from './generated-globals.js'
 `
 
 mkdirSync(join(PKG, 'src'), { recursive: true })
+const globalsOut = join(PKG, 'src/generated-globals.d.ts')
+writeFileSync(globalsOut, emitGlobals())
 const out = join(PKG, 'src/generated.d.ts')
 writeFileSync(out, `${header(collected.size)}\n${body}\n`)
 const legacyOut = join(PKG, 'src/generated-legacy.d.ts')
-writeFileSync(legacyOut, `${header(legacy.collected.size)}\n${legacyBody}\n`)
+writeFileSync(legacyOut, `${header(legacy.collected.size, true)}\n${legacyBody}\n`)
 const legacyEntry = join(PKG, 'src/legacy.d.ts')
 const legacyExports = [
   ...new Set(
@@ -568,7 +649,7 @@ export type ImageAndroid = typeof import('./generated-legacy.js').Image
 // unformatted turns every regenerate into a red `bun run lint` at the root
 execFileSync(
   resolve(PKG, '../../../node_modules/.bin/oxfmt'),
-  [out, legacyOut, legacyEntry],
+  [out, legacyOut, legacyEntry, globalsOut],
   {
     stdio: 'inherit',
   }

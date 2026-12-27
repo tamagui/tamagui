@@ -22,10 +22,15 @@ export type LayoutEvent = {
 	timeStamp: number;
 };
 export declare function enable(): void;
-export declare const getElementLayoutEvent: (nodeRect: DOMRectReadOnly, parentRect: DOMRectReadOnly, node?: HTMLElement) => LayoutEvent;
+type LayoutRect = typeof globalThis extends {
+	DOMRectReadOnly: {
+		prototype: infer Rect;
+	};
+} ? Rect : Readonly<Record<"x" | "y" | "width" | "height" | "top" | "bottom" | "left" | "right", number>>;
+export declare const getElementLayoutEvent: (nodeRect: LayoutRect, parentRect: LayoutRect, node?: HTMLElement) => LayoutEvent;
 export declare function registerLayoutNode(node: HTMLElement, onChange: () => void, disableKey?: string): () => void;
 export declare function useElementLayout(ref: RefObject<TamaguiComponentStatePartial>, onLayout?: ((e: LayoutEvent) => void) | null): void;
-export declare const getBoundingClientRectAsync: (node: HTMLElement | null) => Promise<DOMRectReadOnly | false>;
+export declare const getBoundingClientRectAsync: (node: HTMLElement | null) => Promise<LayoutRect | false>;
 export declare const measureNode: (node: HTMLElement, relativeTo?: HTMLElement | null) => Promise<null | LayoutValue>;
 export type MeasureInWindowCb = (x: number, y: number, width: number, height: number) => void;
 export type MeasureCb = (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void;

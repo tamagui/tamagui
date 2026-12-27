@@ -1,6 +1,6 @@
 import type { MatchMedia, MediaQueryList } from '../types'
 
-export const matchMedia =
+export const matchMedia: MatchMedia =
   (typeof window !== 'undefined' && window.matchMedia) || matchMediaFallback
 
 function matchMediaFallback(_: string): MediaQueryList {
