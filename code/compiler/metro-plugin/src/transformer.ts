@@ -135,7 +135,15 @@ export function createMetroCompilerTransformer(config: MetroCompilerTransformerO
           tamagui.diagnostics.push(diagnostic)
           console.warn(formatMetroCompilerDiagnostic(diagnostic, config.projectRoot))
         })
-        if (entry) {
+        // Only the enforcing zero serializer ships plan.css. Without it, keep
+        // the original props so the runtime can insert the matching rules.
+        if (
+          entry?.plan.target === 'web' &&
+          entry.plan.css &&
+          !config.didOutputCSSLiteral
+        ) {
+          tamagui = { cacheHit: true, diagnostics: entry.diagnostics }
+        } else if (entry) {
           try {
             const lowered = await applyMetroCompilerPlan(
               { ...args, filename: moduleId },
@@ -185,7 +193,7 @@ export function createMetroCompilerTransformer(config: MetroCompilerTransformerO
     },
     getCacheKey() {
       return createHash('sha256')
-        .update(`tamagui-metro-compiler-v${METRO_COMPILER_CACHE_VERSION}`)
+        .update(`tamagui-metro-compiler-v${METRO_COMPILER_CACHE_VERSION}-worker-v2`)
         .update('\0')
         .update(runtimeLiteral)
         .update('\0')

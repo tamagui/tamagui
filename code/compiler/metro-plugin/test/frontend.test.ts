@@ -284,6 +284,60 @@ export const App = ({ dynamic }) => (
     }
   )
 
+  test('only applies web class names when the build also delivers their CSS', async () => {
+    const projectRoot = await mkdtemp(join(packageRoot, 'test/.e4-web-css-'))
+    temporaryRoots.push(projectRoot)
+    const filename = join(projectRoot, 'App.tsx')
+    const src = `
+import { View } from '@tamagui/core'
+export const App = () => <View paddingTop={37} width={233} />
+`
+    await write(join(projectRoot, 'package.json'), '{"name":"e4-web-css"}\n')
+    await write(filename, src)
+    const cacheBaseRoot = join(projectRoot, 'cache')
+    const frontend = new MetroCompilerFrontend({
+      projectRoot,
+      cacheRoot: cacheBaseRoot,
+      watch: false,
+      originalBabelTransformerPath: transformerPath,
+      tamaguiOptions: { config: tamaguiConfigPath, components: ['@tamagui/core'] },
+    })
+    const options = { dev: false, hot: false, platform: 'web', projectRoot }
+    const args = { filename, src, plugins: [], options }
+    const config = {
+      cacheBaseRoot,
+      projectRoot,
+      originalBabelTransformerPath: transformerPath,
+    }
+
+    try {
+      await frontend.ensureValidCache({
+        ...options,
+        entryFiles: [filename],
+        transform: {},
+      })
+      const cache = new MetroCompilerCache(frontend.cacheRootFor('web'))
+      expect((await cache.read(filename, src))?.plan.css).toContain('37px')
+
+      const full = await createMetroCompilerTransformer(config).transform(args)
+      expect(full.metadata?.tamagui.cacheHit).toBe(true)
+      expect(outputCode(full)).toContain('paddingTop: 37')
+      expect(outputCode(full)).not.toContain('className:')
+
+      for (const runtimeLiteral of ['zero', 'island'] as const) {
+        const compiled = await createMetroCompilerTransformer({
+          ...config,
+          runtimeLiteral,
+          didOutputCSSLiteral: '1',
+        }).transform(args)
+        expect(outputCode(compiled)).toContain('className:')
+        expect(outputCode(compiled)).not.toContain('paddingTop: 37')
+      }
+    } finally {
+      await frontend.close()
+    }
+  })
+
   test('publishes raw-source lowering plans for isolated workers and invalidates exact edges', async () => {
     const fixtureRoot = await mkdtemp(join(packageRoot, 'test/.e4-fixture-'))
     temporaryRoots.push(fixtureRoot)
