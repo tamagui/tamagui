@@ -563,7 +563,24 @@ const ToastViewport = createStyledHOC(
       return () => document.removeEventListener('keydown', handleKeyDown)
     }, [hotkey])
 
-    if (ctx.toasts.length === 0) return null
+    // Toast items are absolutely positioned, so without an explicit height the
+  // viewport collapses to minHeight and Android clips the accessibility
+  // bounds of the toasts inside it. Size it to the visible stack instead.
+  const visibleCount = Math.min(ctx.toasts.length, ctx.visibleToasts)
+  const frontHeight = ctx.toasts[0] ? ctx.heights[ctx.toasts[0].id] : undefined
+  const viewportHeight = ctx.expanded
+    ? isWeb
+      ? ctx.toasts
+          .slice(0, visibleCount)
+          .reduce(
+            (sum, toast, index) =>
+              sum + (ctx.heights[toast.id] ?? ctx.toastHeight) + (index > 0 ? ctx.gap : 0),
+            0
+          )
+      : visibleCount * ctx.toastHeight + Math.max(0, visibleCount - 1) * ctx.gap
+    : (frontHeight ?? ctx.toastHeight)
+
+  if (ctx.toasts.length === 0) return null
 
     const hotkeyLabel = hotkey.join('+').replace(/Key/g, '').replace(/Digit/g, '')
 
