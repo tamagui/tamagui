@@ -422,10 +422,14 @@ const _pluginRequire = createRequire(
 const resolve = (name: string) => _pluginRequire.resolve(name)
 // require.resolve follows the CJS main; aliasing react-native to that bundles a
 // second, untree-shakeable react-native-web next to the ESM one tamagui imports.
+// react-native-web 0.22 is ESM only: it has no module field, and main is the ESM entry.
 const resolveReactNativeWebEsm = () => {
   const packageJsonPath = resolve('react-native-web/package.json')
-  const { module: esmEntry } = _pluginRequire(packageJsonPath) as { module: string }
-  return path.join(path.dirname(packageJsonPath), esmEntry)
+  const { module: esmEntry, main } = _pluginRequire(packageJsonPath) as {
+    module?: string
+    main: string
+  }
+  return path.join(path.dirname(packageJsonPath), esmEntry ?? main)
 }
 const normalizePath = (value: string) => value.replace(/\\/g, '/')
 
